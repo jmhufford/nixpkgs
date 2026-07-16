@@ -14,7 +14,7 @@
   gitMinimal,
   openssl,
   fuse,
-  qemu,
+  qemu-utils,
   nbdkit,
   libnbd,
   lvm2,
@@ -65,7 +65,7 @@ stdenv.mkDerivation (finalAttrs: {
     nbdkit
     nfs-utils
     openssl
-    qemu
+    qemu-utils
     util-linux
   ];
 
@@ -135,7 +135,8 @@ stdenv.mkDerivation (finalAttrs: {
 
     patchShebangs node_modules
 
-    # Build native addons from source for Nix.
+    # In addition to building native addons, this creates executable links
+    # missing from Yarn's workspace installation.
     npm --no-update-notifier rebuild --offline --build-from-source --verbose
 
     runHook postConfigure
@@ -148,6 +149,22 @@ stdenv.mkDerivation (finalAttrs: {
     export TURBO_TELEMETRY_DISABLED=1
     yarn --offline run build
 
+    # Drop build-time dependencies after the server and web interfaces have
+    # been compiled, then rebuild the remaining native runtime addons.
+    yarn install \
+      --frozen-lockfile \
+      --force \
+      --production=true \
+      --ignore-engines \
+      --ignore-platform \
+      --ignore-scripts \
+      --no-progress \
+      --non-interactive \
+      --offline
+
+    patchShebangs node_modules
+    npm --no-update-notifier rebuild --offline --build-from-source --verbose
+
     runHook postBuild
   '';
 
@@ -158,7 +175,16 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$app" "$out/bin"
 
     cp -R . "$app"
-    rm -rf "$app/.git" "$app/.github"
+    rm -rf \
+      "$app/.git" \
+      "$app/.github" \
+      "$app/.husky" \
+      "$app/.turbo" \
+      "$app/docs"
+
+    find "$app" -type f \
+      \( -name '*.map' -o -name '*.o' -o -name '*.a' \) \
+      -delete
 
     patchelf --add-rpath ${lib.makeLibraryPath [ fuse ]} \
       "$app/node_modules/fuse-native/build/Release/fuse.node"
