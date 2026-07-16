@@ -1175,6 +1175,12 @@
   "module-services-hatsu-quickstart": [
     "index.html#module-services-hatsu-quickstart"
   ],
+  "module-services-xen-orchestra": [
+    "index.html#module-services-xen-orchestra"
+  ],
+  "module-services-xen-orchestra-quick-start": [
+    "index.html#module-services-xen-orchestra-quick-start"
+  ],
   "module-services-grocy": [
     "index.html#module-services-grocy"
   ],

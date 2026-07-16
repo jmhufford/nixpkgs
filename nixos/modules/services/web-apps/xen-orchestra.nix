@@ -12,6 +12,7 @@ let
 in
 {
   meta.maintainers = with lib.maintainers; [ jrrom ];
+  meta.doc = ./xen-orchestra.md;
 
   options.services.xen-orchestra = {
     enable = lib.mkEnableOption "Xen Orchestra";
@@ -115,6 +116,5 @@ in
       )
     );
 
-    environment.systemPackages = [ cfg.package ];
   };
 }
