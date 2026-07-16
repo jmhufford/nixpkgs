@@ -2069,6 +2069,7 @@ in
   wstunnel = runTest ./wstunnel.nix;
   xandikos = runTest ./xandikos.nix;
   xautolock = runTest ./xautolock.nix;
+  xen-orchestra = runTest ./xen-orchestra.nix;
   xfce = runTest ./xfce.nix;
   xfce-wayland = runTest ./xfce-wayland.nix;
   xinetd = runTest ./xinetd.nix;
