@@ -27,18 +27,18 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "xen-orchestra";
-  version = "unstable-2026-06-29";
+  version = "unstable-2026-11-16";
 
   src = fetchFromGitHub {
     owner = "vatesfr";
     repo = "xen-orchestra";
-    rev = "7bbe139b366efcbc2285f24ce62f7780b1de9178";
-    hash = "sha256-mwSeU1R41uqZEMCrUHRY5XZDRNB7KMPLUj5H9kbF6sM=";
+    rev = "1ac84b488c7cbcf29b41b8d6c8361b61705f3741";
+    hash = "sha256-794GWLI9ocMRmosoho9SMFzor4RvI/iRz32mtddutrk=";
   };
 
   yarnOfflineCache = fetchYarnDeps {
     yarnLock = "${finalAttrs.src}/yarn.lock";
-    hash = "sha256-IGy1PWWA+j7N5gqOAfwxlPt3GmRRbtAVDHN7QLbKk3A=";
+    hash = "sha256-W/CXlgoY11p9lGOyIy6rK0G66iiX9KktxOeNKTXuonI=";
   };
 
   nativeBuildInputs = [
@@ -79,6 +79,10 @@ stdenv.mkDerivation (finalAttrs: {
 
   postPatch = ''
     shortCommit=${lib.escapeShellArg (builtins.substring 0 8 finalAttrs.src.rev)}
+
+    # The documentation has its own dependencies and is not installed.
+    substituteInPlace package.json \
+      --replace-fail ' && yarn build:doc' ""
 
     substituteInPlace packages/xo-server/.babelrc.cjs \
       --replace-fail "execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim()" "'$shortCommit'"
