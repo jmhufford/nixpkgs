@@ -23,18 +23,43 @@
   util-linux,
   nixosTests,
   nix-update-script,
+  callPackage,
+  rustPlatform,
+  aws-lc,
+  cacert,
 }:
 
-stdenv.mkDerivation (finalAttrs: {
-  pname = "xen-orchestra";
-  version = "unstable-2026-11-16";
-
+let
+  fuse2 = callPackage (import ./fuse-common.nix {
+    version = "2.9.9";
+    hash = "sha256-dgjM6M7xk5MHi9xPyCyvF0vq0KM8UCsEYBcMhkrdvfs=";
+  }) { };
   src = fetchFromGitHub {
     owner = "vatesfr";
     repo = "xen-orchestra";
     rev = "1ac84b488c7cbcf29b41b8d6c8361b61705f3741";
     hash = "sha256-794GWLI9ocMRmosoho9SMFzor4RvI/iRz32mtddutrk=";
   };
+  vectura = rustPlatform.buildRustPackage {
+    pname = "xen-orchestra-vectura";
+    version = "0.2.1";
+    src = "${src}/@xen-orchestra/vmware-explorer/vectura";
+    cargoLock.lockFile = "${src}/@xen-orchestra/vmware-explorer/vectura/Cargo.lock";
+    nativeBuildInputs = [ pkg-config ];
+    buildInputs = [ aws-lc ];
+    preCheck = ''
+      export SSL_CERT_FILE=${cacert}/etc/ssl/certs/ca-bundle.crt
+    '';
+    # Upstream tests the committed Linux binary; we build our own instead.
+    checkFlags = [ "--skip=the_binary_at_the_crate_root_runs_as_this_version" ];
+    meta.mainProgram = "vectura";
+  };
+in
+stdenv.mkDerivation (finalAttrs: {
+  pname = "xen-orchestra";
+  version = "unstable-2026-11-16";
+
+  inherit src;
 
   yarnOfflineCache = fetchYarnDeps {
     yarnLock = "${finalAttrs.src}/yarn.lock";
@@ -60,6 +85,7 @@ stdenv.mkDerivation (finalAttrs: {
   runtimePath = lib.makeBinPath [
     cifs-utils
     fuse
+    fuse2
     libnbd
     lvm2
     nbdkit
@@ -179,6 +205,8 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$app" "$out/bin"
 
     cp -R . "$app"
+    rm "$app/@xen-orchestra/vmware-explorer/vectura/vectura"
+    ln -s ${lib.getExe vectura} "$app/@xen-orchestra/vmware-explorer/vectura/vectura"
     rm -rf \
       "$app/.git" \
       "$app/.github" \
@@ -190,33 +218,38 @@ stdenv.mkDerivation (finalAttrs: {
       \( -name '*.map' -o -name '*.o' -o -name '*.a' \) \
       -delete
 
-    patchelf --add-rpath ${lib.makeLibraryPath [ fuse ]} \
+    patchelf --add-rpath ${lib.makeLibraryPath [ fuse2 ]} \
       "$app/node_modules/fuse-native/build/Release/fuse.node"
 
     makeWrapper ${nodejs}/bin/node "$out/bin/xo-server" \
       --add-flags "$app/packages/xo-server/dist/cli.mjs" \
       --set-default NODE_ENV production \
-      --prefix PATH : "$runtimePath"
+      --prefix PATH : "$runtimePath" \
+      --prefix PATH : /run/wrappers/bin
 
     makeWrapper ${nodejs}/bin/node "$out/bin/xo-server-db" \
       --add-flags "$app/packages/xo-server/dist/db-cli.mjs" \
       --set-default NODE_ENV production \
-      --prefix PATH : "$runtimePath"
+      --prefix PATH : "$runtimePath" \
+      --prefix PATH : /run/wrappers/bin
 
     makeWrapper ${nodejs}/bin/node "$out/bin/xo-server-logs" \
       --add-flags "$app/packages/xo-server/dist/logs-cli.mjs" \
       --set-default NODE_ENV production \
-      --prefix PATH : "$runtimePath"
+      --prefix PATH : "$runtimePath" \
+      --prefix PATH : /run/wrappers/bin
 
     makeWrapper ${nodejs}/bin/node "$out/bin/xo-server-recover-account" \
       --add-flags "$app/packages/xo-server/dist/recover-account-cli.mjs" \
       --set-default NODE_ENV production \
-      --prefix PATH : "$runtimePath"
+      --prefix PATH : "$runtimePath" \
+      --prefix PATH : /run/wrappers/bin
 
     makeWrapper ${nodejs}/bin/node "$out/bin/xo-xcppool-ssh" \
       --add-flags "$app/packages/xo-server/dist/ssh-cli.mjs" \
       --set-default NODE_ENV production \
-      --prefix PATH : "$runtimePath"
+      --prefix PATH : "$runtimePath" \
+      --prefix PATH : /run/wrappers/bin
 
     runHook postInstall
   '';
@@ -225,6 +258,7 @@ stdenv.mkDerivation (finalAttrs: {
     appDir = "${finalAttrs.finalPackage}/libexec/xen-orchestra";
     xoWebRoot = "${finalAttrs.finalPackage}/libexec/xen-orchestra/packages/xo-web/dist";
     xoWebNextRoot = "${finalAttrs.finalPackage}/libexec/xen-orchestra/@xen-orchestra/web/dist";
+    inherit fuse2;
     tests = {
       inherit (nixosTests) xen-orchestra;
     };

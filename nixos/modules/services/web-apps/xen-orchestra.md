@@ -41,3 +41,17 @@ mounting filesystems and accessing NBD and LVM devices. Configuration under
 store; do not put secrets in this option. See the
 [upstream configuration documentation](https://docs.xen-orchestra.com/configuration)
 for available settings.
+
+The packaged FUSE 2 library uses `fusermount` for unprivileged mounts. If you
+run Xen Orchestra's FUSE tools as a non-root user, configure a setuid wrapper:
+
+```nix
+{
+  security.wrappers.fusermount = {
+    source = "${lib.getBin pkgs.xen-orchestra.fuse2}/bin/fusermount";
+    owner = "root";
+    group = "root";
+    setuid = true;
+  };
+}
+```
